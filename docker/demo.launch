@@ -1,0 +1,43 @@
+<launch>
+    <!-- Headless version of launch/ds_k3dom_demo.launch: no RViz, bag replay limited
+         to "duration" seconds, demo_monitor.py summarises the published map and ends the run. -->
+    <arg name="method" default="ds_k3dom"/>
+    <arg name="dataset" default="complex"/>
+    <arg name="bag_dir" default="/opt/dsk3dom_data"/>
+    <arg name="lidar_topic" default="/velodyne_points"/>
+    <arg name="lidar_frame" default="velodyne_left"/>
+    <arg name="lidar_z" default="1.9"/>
+    <arg name="pose_topic" default="/pose"/>
+    <arg name="rate_factor" default="0.3"/>
+    <arg name="delay" default="5"/>
+    <arg name="start" default="0"/>
+    <arg name="duration" default="20"/>
+    <arg name="idle_timeout" default="20"/>
+    <arg name="min_frames" default="5"/>
+    <arg name="out_dir" default=""/>
+
+    <arg name="config_dir" value="$(find ds_k3dom)/config"/>
+    <param name="/use_sim_time" value="true"/>
+
+    <node pkg="rosbag" type="play" name="player1" output="log"
+          args="-q -d $(arg delay) -s $(arg start) -u $(arg duration) -r $(arg rate_factor) --clock $(arg bag_dir)/$(arg dataset).bag"/>
+
+    <node pkg="ds_k3dom" type="$(arg method)_node" name="$(arg method)_node" output="screen">
+        <param name="lidar_topic" value="$(arg lidar_topic)"/>
+        <param name="lidar_frame" value="$(arg lidar_frame)"/>
+        <param name="pose_topic" value="$(arg pose_topic)"/>
+        <rosparam file="$(arg config_dir)/$(arg method).yaml" command="load"/>
+        <rosparam file="$(arg config_dir)/$(arg dataset).yaml" command="load"/>
+    </node>
+
+    <node pkg="tf2_ros" type="static_transform_publisher" name="lidar" args="0 0 $(arg lidar_z) 0 0 0 base_link $(arg lidar_frame)"/>
+    <node pkg="tf2_ros" type="static_transform_publisher" name="map" args="0 0 0 0 0 0 global_map map"/>
+
+    <node pkg="ds_k3dom" type="demo_monitor.py" name="demo_monitor" output="screen" required="true">
+        <param name="method" value="$(arg method)"/>
+        <param name="dataset" value="$(arg dataset)"/>
+        <param name="idle_timeout" value="$(arg idle_timeout)"/>
+        <param name="min_frames" value="$(arg min_frames)"/>
+        <param name="out_dir" value="$(arg out_dir)"/>
+    </node>
+</launch>
